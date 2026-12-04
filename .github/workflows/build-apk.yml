@@ -1,0 +1,61 @@
+
+name: Build Meu Player APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'meu_player_v2_melhorado.zip'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Obter codigo
+        uses: actions/checkout@v4
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Extrair projeto
+        run: |
+          unzip -q meu_player_v2_melhorado.zip -d extracted
+
+      - name: Criar estrutura Android Flutter
+        run: |
+          flutter create --platforms=android --org com.exemplo --project-name meu_player build_project
+
+      - name: Aplicar codigo do Meu Player
+        run: |
+          cp extracted/meu_player/pubspec.yaml build_project/pubspec.yaml
+          cp -r extracted/meu_player/lib/. build_project/lib/
+          cp extracted/meu_player/android/app/src/main/AndroidManifest.xml build_project/android/app/src/main/AndroidManifest.xml
+          mkdir -p build_project/android/app/src/main/kotlin/com/exemplo/meu_player
+          cp extracted/meu_player/android/app/src/main/kotlin/com/exemplo/meu_player/MainActivity.kt build_project/android/app/src/main/kotlin/com/exemplo/meu_player/MainActivity.kt
+
+      - name: Instalar dependencias
+        working-directory: build_project
+        run: flutter pub get
+
+      - name: Compilar APK
+        working-directory: build_project
+        run: flutter build apk --release
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meu-Player-APK
+          path: build_project/build/app/outputs/flutter-apk/app-release.apk
